@@ -92,7 +92,8 @@ def _png(data: bytes) -> Response:
 # Info
 # ---------------------------------------------------------------------------
 
-@app.get("/api/health")
+# HEAD too: uptime monitors (e.g. UptimeRobot) check with HEAD by default
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health():
     return {
         "status": "ok",
