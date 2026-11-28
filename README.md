@@ -1,163 +1,148 @@
-# OpenAtlas — SPHEREx Sky Browser
+# PlanetView
 
-**NASA Space Apps Challenge Niğde 2026** · Team **dreamlyfters**  
-Challenge: *Planet X and SPHEREx* (Astrophysics / Planets & Moons / Software — Advanced)
+**Watch the infrared sky change.** Type in a star's name or a spot in the sky, and PlanetView finds every NASA SPHEREx image of it and plays them like a flipbook, so anything that moved or changed stands out.
 
-> Enter any sky coordinates and watch SPHEREx infrared images of that patch of sky animate over time. Moving or changing objects — comets, brown dwarfs, nearby stars with proper motion, variable sources — become visible immediately.
+**[Open the live app](https://openatlas-dvb8.onrender.com)** · Part of the **OpenAtlas** project: free, open-source tools · [GNU AGPL-3.0](LICENSE)
 
----
+![PlanetView's light curve view for the brown dwarf WISE 0855, with blink, stack and difference cutouts](docs/images/planetview-light-curve.jpg)
 
-## Quick Start
+> PlanetView started as **OpenAtlas**, a NASA Space Apps Challenge 2026 entry. The app itself still carries that name; OpenAtlas is now the name of the wider project.
 
-### 1. Backend (Python / FastAPI)
+## What you can do
+
+| Page | What it's for |
+| --- | --- |
+| **Viewer** | Pick a target by name or RA/Dec and play its SPHEREx exposures as a **blink** animation, a median **stack**, or a **difference** image (pair, median or range). Overlay Gaia DR3 stars (with proper motion) and AllWISE sources, hover for pixel values, and export the animation as a GIF. |
+| **Analysis** | Aperture photometry on every exposure: a **light curve** over time and a **spectrum** across SPHEREx's 102 wavelength channels, per detector. Automatic candidates for moving and variable sources. |
+| **Data** | An interactive sky map around the target (Aladin Lite), the data release in use, and the test objects. |
+| **Gallery** | SPHEREx's first-light images, and what one exposure contains. |
+| **Learn** | How to hunt for moving objects, and a plain-language glossary of every term in the viewer. |
+| **About** | The project, the data and the credits. |
+
+Every view has its own URL, so it can be shared or embedded:
+
+```
+https://openatlas-dvb8.onrender.com/?ra=133.79513&dec=-7.24515&fov=6&mode=blink&name=WISE+0855
+```
+
+`ra`/`dec` are in degrees, `fov` is the field width in arcminutes, `mode` is `blink`, `stack` or `diff`, and `coll` picks the data release.
+
+### Try these
+
+| Object | Why it's interesting | Link |
+| --- | --- | --- |
+| Barnard's Star | Fastest-moving star in our sky | [open](https://openatlas-dvb8.onrender.com/?ra=269.452&dec=4.693&fov=6&mode=blink&name=Barnard%27s+Star) |
+| WISE 0855−0714 | Coldest known brown dwarf, bright in infrared | [open](https://openatlas-dvb8.onrender.com/?ra=133.79513&dec=-7.24515&fov=6&mode=blink&name=WISE+0855) |
+| Proxima Centauri | Nearest star, large proper motion | [open](https://openatlas-dvb8.onrender.com/?ra=217.429&dec=-62.681&fov=6&mode=blink&name=Proxima+Centauri) |
+| Andromeda (M31) | Extended galaxy, best as a stack | [open](https://openatlas-dvb8.onrender.com/?ra=10.685&dec=41.269&fov=6&mode=stack&name=M31) |
+| Galactic Center | Very crowded star field | [open](https://openatlas-dvb8.onrender.com/?ra=266.405&dec=-29.0&fov=6&mode=blink&name=Galactic+Center) |
+
+The first look at a new position can take about a minute while cutouts download from IRSA; after that it's cached. The free hosting also sleeps when idle, so the very first visit may be slow.
+
+## How it works
+
+1. **Resolve.** Names go through CDS Sesame (proper motion applied); coordinates are used as given.
+2. **Discover.** The backend asks NASA/IPAC IRSA (SIA2) for every SPHEREx exposure covering the position, one row per detector. Nothing is hard-coded, so new data releases show up without code changes.
+3. **Cut out.** Small cutouts are downloaded (4 in parallel by default) and aligned on the target with their WCS.
+4. **Render and measure.** Each frame becomes a PNG with a chosen stretch and pixel-flag mask; stacks, differences, photometry and mover candidates are computed from the same cutouts.
+5. **Cache.** Query results, cutouts and PNGs are cached on disk, so repeat views are fast.
+
+**Stack:** Python 3.12, FastAPI, Astropy, NumPy, SciPy and Pillow on the backend; React 19, Vite and Aladin Lite on the frontend.
+
+## Run it locally
+
+You need Python 3.12 and Node.js 22 (the versions production uses).
 
 ```bash
+# backend: http://localhost:8000
 cd backend
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-Backend available at: **http://localhost:8000**
-
-### 2. Frontend (React + Vite)
-
 ```bash
+# frontend: http://localhost:3000 (proxies /api to the backend)
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend available at: **http://localhost:3000**  
-(Vite proxies `/api/*` → `http://localhost:8000` automatically)
+Then open http://localhost:3000.
 
-### 3. Open the app
+To run it the way production does (one port, built frontend):
 
-Navigate to **http://localhost:3000** and try one of the preset targets.
-
----
-
-## Features
-
-| Feature | Status |
-|---------|--------|
-| RA/Dec coordinate input | ✅ |
-| Object name resolution (SIMBAD) | ✅ |
-| SPHEREx DR1 frame query (IRSA TAP) | ✅ |
-| SPHEREx QR2 frame query | ✅ |
-| FITS → PNG rendering (ZScale + inferno) | ✅ |
-| Play/pause blink animation | ✅ |
-| Adjustable playback speed (1–16 fps) | ✅ |
-| Frame scrubber | ✅ |
-| Wavelength / MJD / UTC metadata | ✅ |
-| SPHEREx spectrum chart (102 channels) | ✅ |
-| Gaia DR3 star overlay data | ✅ |
-| AllWISE source overlay data | ✅ |
-| URL-driven state (?ra=&dec=&fov=&collection=) | ✅ |
-| Demo/synthetic fallback (offline mode) | ✅ |
-| Mobile-responsive layout | ✅ |
-
----
-
-## API Endpoints
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /api/health` | Status + data release info + DOIs |
-| `GET /api/resolve?name=` | SIMBAD name → RA/Dec |
-| `GET /api/frames?ra=&dec=&fov=&collection=` | List SPHEREx frames at position |
-| `GET /api/frame/{obs_id}?ra=&dec=&fov=&stretch=&collection=` | Render single frame as PNG |
-| `GET /api/spectrum?ra=&dec=&radius=&collection=` | Extract SPHEREx spectrum |
-| `GET /api/gaia?ra=&dec=&fov=` | Gaia DR3 stars with proper motion |
-| `GET /api/wise?ra=&dec=&fov=` | AllWISE sources |
-
----
-
-## Test Targets
-
-| Object | RA (°) | Dec (°) | Why interesting |
-|--------|--------|---------|-----------------|
-| Barnard's Star | 269.452 | +4.693 | Highest proper-motion star known; moves visibly between epochs |
-| WISE 0855−0714 | 133.788 | −7.246 | Coldest brown dwarf; IR-bright, fast-moving |
-| Proxima Centauri | 217.429 | −62.681 | Nearest star; large proper motion |
-| M31 (Andromeda) | 10.685 | +41.269 | Extended source test |
-| Galactic Center | 266.405 | −29.0 | Dense stellar field |
-
----
-
-## Data Sources
-
-| Source | Access | DOI / Reference |
-|--------|--------|-----------------|
-| SPHEREx DR1 | IRSA TAP `spherex.obscore` (collection: `spherex_dr1`) | `10.26131/IRSA652` |
-| SPHEREx QR2 | IRSA TAP `spherex.obscore` (collection: `spherex_qr2`) | `10.26131/IRSA629` |
-| Gaia DR3 | astroquery Gaia TAP | Gaia Collaboration 2022 |
-| AllWISE | IRSA TAP `allwise_p3as_psd` | Cutri et al. 2013 |
-| SIMBAD | astroquery `SkyCoord.from_name` | CDS, Strasbourg |
-
----
-
-## Project Structure
-
-```
-openatlas/
-├── backend/
-│   ├── main.py          # FastAPI app — all endpoints
-│   ├── spherex.py       # IRSA TAP/SIA2 queries + FITS→PNG rendering
-│   ├── gaia.py          # Gaia DR3 TAP queries
-│   ├── wise.py          # AllWISE IRSA TAP queries
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx                          # Main layout + URL state
-│   │   ├── App.css                          # Dark-sky design system
-│   │   ├── hooks/useSPHERExData.js          # Data fetching + animation state
-│   │   └── components/
-│   │       ├── CoordinateInput.jsx          # Input + name resolution
-│   │       ├── ImageViewer.jsx              # <img> frame display
-│   │       └── TimeLapseControls.jsx        # Play/pause/scrub/speed
-│   ├── vite.config.js                       # Vite + /api proxy
-│   └── package.json
-├── sprint-reports/
-│   ├── sprint-1.md
-│   └── sprint-2.md
-└── README.md
+```bash
+cd frontend && npm ci && npm run build && cd ..
+(cd backend && uvicorn main:app --port 8000 &)
+OPENATLAS_ROOT=frontend/dist python deploy/serve.py 8080   # http://localhost:8080
 ```
 
----
+Settings such as the cache folder and download parallelism are environment variables, listed in [`deploy/README.md`](deploy/README.md#environment-variables).
 
-## Architecture Notes
+## Deployment
 
-**Image rendering pipeline:**  
-`IRSA FITS` → `requests` download → `astropy` FITS I/O → `ZScale` normalize → `matplotlib inferno` colormap → `PIL` → `PNG bytes` → HTTP response with `image/png`
+The live app runs on **Render** (free web service, Frankfurt), deployed automatically from `main`:
 
-**Demo mode:**  
-When IRSA is unreachable, the backend generates synthetic sky images with realistic star placement and proper-motion offsets between frames. All responses include `demo_mode: true` and the frontend shows a warning banner.
+- build: `pip install -r backend/requirements.txt && cd frontend && npm ci && npm run build`
+- start: uvicorn on `127.0.0.1:8000`, the demo-target cache warm-up, then `python deploy/serve.py $PORT`, which serves the site and proxies `/api`
+- health check: `/api/health` (answers `GET` and `HEAD`, for uptime monitors)
 
-**Caching:**  
-PNG frames are cached to `/tmp/openatlas_cache/` keyed by a content hash of `(ra, dec, fov, obs_id, stretch, collection)`. On subsequent requests the file is served directly without re-fetching from IRSA.
+The [`keepalive`](.github/workflows/keepalive.yml) workflow visits the site every 10 minutes so the free instance doesn't sleep; set the repository variable `SPACE_URL` to turn it on. Other setups (a Hugging Face Space, a Windows host) are in [`deploy/`](deploy/README.md).
 
----
+## API
+
+All endpoints are `GET`. `fov` is the full field width in arcminutes.
+
+| Endpoint | Returns |
+| --- | --- |
+| `/api/health` | Status and data releases |
+| `/api/releases` | Selectable SPHEREx collections |
+| `/api/flags` | SPHEREx pixel-flag classes and bits |
+| `/api/resolve?name=` | RA/Dec for an object name |
+| `/api/frames?ra&dec&collection` | Exposures covering the position |
+| `/api/frame/{id}?ra&dec&fov&stretch&flags&mask&size` | Aligned PNG cutout |
+| `/api/frame/{id}/values?ra&dec&fov` | 128×128 pixel values for the cursor readout |
+| `/api/photometry?ra&dec&ids` | Aperture photometry per frame (light curve, spectrum) |
+| `/api/stack?ra&dec&fov&ids&stretch` | Median stack PNG |
+| `/api/diff?ra&dec&fov&ids&op&a&b` | Difference PNG (`op` = `pair`, `median` or `range`) |
+| `/api/candidates?ra&dec&fov&ids` | Moving and variable source candidates |
+| `/api/export.gif?ra&dec&fov&ids` | Animated GIF |
+| `/api/gaia?ra&dec&fov` | Gaia DR3 sources with proper motions |
+| `/api/wise?ra&dec&fov` | AllWISE sources |
+
+## Project layout
+
+```
+backend/        FastAPI app
+  main.py         endpoints
+  spherex.py      IRSA discovery, cutouts, rendering, stacks and differences
+  analysis.py     photometry and mover/variable candidates
+  catalogs.py     Gaia DR3 and AllWISE queries
+frontend/       React + Vite app
+  src/pages/      Viewer, Analysis, Data, Gallery, Learn, About
+  src/components/ sky view, charts, Aladin Lite, layout
+  src/lib/        API client, astronomy helpers, glossary
+deploy/         serve.py (site + /api proxy), Hugging Face and Windows setups
+docs/           design files and README images
+sprint-reports/ the four hackathon sprint reports
+```
+
+## Data and credits
+
+- **SPHEREx** Data Release 1 (default) and the earlier Quick Releases, NASA/IPAC Infrared Science Archive (IRSA). DR1: [doi:10.26131/IRSA652](https://doi.org/10.26131/IRSA652)
+- **Gaia DR3**, ESA, Gaia Collaboration (2022)
+- **AllWISE**, via IRSA, Cutri et al. (2013)
+- **Sesame / SIMBAD**, CDS, Strasbourg, for name lookup
+- **Aladin Lite**, CDS, for the all-sky view
+
+PlanetView is an independent project and is not affiliated with or endorsed by NASA.
+
+## History
+
+PlanetView was built by team **dreamlyfters** at the **NASA Space Apps Challenge Niğde 2026** (14–15 November), for the *Planet X and SPHEREx* challenge, in four Scrum sprints. The reports are in [`sprint-reports/`](sprint-reports/). After the hackathon it became the first project of OpenAtlas, a home for free, open-source tools founded by a high school student.
+
+Bug reports and ideas are welcome in [Issues](https://github.com/freedomwarriorx86/OpenAtlas-PlanetView/issues).
 
 ## License
 
-**“Free as in freedom.”** OpenAtlas is free software, released under the
-**GNU Affero General Public License v3.0 or later** (AGPL-3.0-or-later) — see [LICENSE](LICENSE).
-
-You may use, study, share and modify it. If you distribute it, or run a modified
-version as a public web service, you must offer the people using it the
-corresponding source code under the same license.
-
-Not covered by this license (each keeps its own terms):
-
-| Component | License / terms |
-|---|---|
-| SPHEREx, Gaia, AllWISE data and NASA/JPL images | Provider's terms and credit requirements (NASA/JPL-Caltech, NASA/IPAC IRSA, ESA/Gaia) |
-| Aladin Lite (bundled sky viewer) | GPL-3 |
-| Inter and JetBrains Mono fonts | SIL Open Font License 1.1 |
-| React, Vite, FastAPI, Astropy, NumPy, SciPy, Pillow | MIT / BSD-style |
-
-Copyright © 2026 team dreamlyfters.
-
----
-
-*NASA Space Apps Challenge 2026 — dreamlyfters team — Niğde, Turkey*
+GNU Affero General Public License v3.0 or later. See [LICENSE](LICENSE).
